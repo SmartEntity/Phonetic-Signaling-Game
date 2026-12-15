@@ -4,17 +4,15 @@ A side project where two neural networks try to invent a spoken language from sc
 
 ## The idea
 
-One network is the **speaker** and one is the **listener**.
+There is no defined language at the start. The networks have to develop them. One network is the **speaker** and one is the **listener**.
 
-1. The speaker gets shown an object (like a "big red triangle").
+1. The speaker gets shown an object with a size attr, color attr, and s(like a "big red triangle").
 2. It has to say a "word" for it, but it can only do that by moving a fake mouth.
 3. The sound goes through a noisy channel (like a bad phone line).
 4. The listener hears it and guesses what the object was.
 5. If the guess is right, both of them get rewarded.
 
-Neither one knows any language at the start. They have to agree on one on their own.
-
-**What I'm trying to find out:** if the mouth has real-ish physics and every movement costs effort, do things like syllables, vowels and consonants show up on their own? Nobody tells the speaker what a vowel is.
+**Why do this:** Find out if a mouth with real-ish physics and effort cost lead to things like syllables, vowels and consonants?
 
 ## How the fake mouth works
 
