@@ -1,17 +1,20 @@
 """
-A small web server for the play page in ../frontend/.
+Play rounds with trained pairs and save them as JSON for the demo on the personal site.
 
-GET  /api/runs               the saved runs that can be played
-POST /api/round              play one round: {"run": name, "values": [colour, shape, ...] or null for a random object}
+The site can't run PyTorch, so it plays rounds that were played here ahead of time: every object,
+a few times each (the channel is noisy, so the same object can come out differently).
 
-It plays the whole round at once and sends everything back. The page decides what to show and when.
+    uv run python export_rounds.py choose1 --out ../PersonalSite/shom-site/public/demos/signaling-game
+    uv run python export_rounds.py --list          the runs in runs/ and whether they can be played
 
-    uv run python server.py            (then, in ../frontend/:  npm run dev)
+Writes, in --out:
+    index.json                    the exported runs: name, step, accuracy, attributes, samples per object
+    <run>/<i>-<j>-<k>.json        a list of rounds for the object with those attribute indices
 """
 
+import argparse
 import json
-import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +26,6 @@ from world.game import Game
 from world.players.base import ArticulatedSpeaker
 
 RUNS = Path("runs")
-PORT = 8000
 ARTICULATORS = ["jaw", "lift", "place", "breath", "voice"]
 
 loaded: dict[str, Run] = {}
@@ -31,7 +33,7 @@ picker = np.random.default_rng()
 
 
 def describe_runs() -> list[dict]:
-    """Every run in runs/ that the current code can load, newest first."""
+    """Every run in runs/, newest first, and whether the current code can load it."""
     out = []
     folders = sorted((p for p in RUNS.iterdir() if exists(p)), key=lambda p: (p / "run.json").stat().st_mtime, reverse=True) if RUNS.is_dir() else []
     for folder in folders:
@@ -63,6 +65,7 @@ def describe_object(obj) -> dict:
 
 
 def play_round(name: str, values: list[int] | None) -> dict:
+    """One whole round, everything the demo shows. values picks the object by attribute index; None picks one at random."""
     run = get_run(name)
     world, speaker, listener = run.world, run.speaker, run.listener
     assert isinstance(speaker, ArticulatedSpeaker)
@@ -111,40 +114,55 @@ def play_round(name: str, values: list[int] | None) -> dict:
     }
 
 
-class Handler(BaseHTTPRequestHandler):
-    def reply(self, status: int, body) -> None:
-        data = json.dumps(body).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.end_headers()
-        self.wfile.write(data)
+def trim(value, places: int = 3):
+    """The same data with every float rounded, so the files stay small."""
+    if isinstance(value, float):
+        return round(value, places)
+    if isinstance(value, list):
+        return [trim(v, places) for v in value]
+    if isinstance(value, dict):
+        return {k: trim(v, places) for k, v in value.items()}
+    return value
 
-    def do_OPTIONS(self) -> None:
-        self.reply(200, {})
 
-    def do_GET(self) -> None:
-        if self.path == "/api/runs":
-            self.reply(200, describe_runs())
-        else:
-            self.reply(404, {"error": f"nothing at {self.path}"})
-
-    def do_POST(self) -> None:
-        if self.path != "/api/round":
-            return self.reply(404, {"error": f"nothing at {self.path}"})
-        try:
-            asked = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-            self.reply(200, play_round(asked["run"], asked.get("values")))
-        except (KeyError, ValueError, TypeError) as problem:
-            self.reply(400, {"error": str(problem)})
+def export(names: list[str], out: Path, samples: int = 4, seed: int = 0) -> list[dict]:
+    """Play every object `samples` times with each run and write the files the demo reads."""
+    runs = {run["name"]: run for run in describe_runs()}
+    index = []
+    for name in names:
+        info = runs.get(name)
+        if info is None or not info["playable"]:
+            raise ValueError(f"{name!r} can't be exported: {info['why'] if info else 'there is no run by that name'}")
+        torch.manual_seed(seed)
+        folder = out / name
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        for obj in get_run(name).world.space.all_objects():
+            rounds = [trim(play_round(name, list(obj.values))) for _ in range(samples)]
+            (folder / f"{'-'.join(map(str, obj.values))}.json").write_text(json.dumps(rounds, separators=(",", ":"), ensure_ascii=False))
+        index.append({"name": name, "step": info["step"], "accuracy": round(info["accuracy"], 4), "attributes": info["attributes"], "samples": samples})
+    (out / "index.json").write_text(json.dumps({"runs": index}, indent=1, ensure_ascii=False))
+    return index
 
 
 def main():
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else PORT
-    print(f"serving rounds on http://localhost:{port}   (start the page with: cd ../frontend && npm run dev)")
-    HTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    parser = argparse.ArgumentParser(description="Save rounds for the demo on the personal site.")
+    parser.add_argument("runs", nargs="*", help="runs in runs/ to export, the first is shown first")
+    parser.add_argument("--out", type=Path, help="folder to write to, e.g. ../PersonalSite/shom-site/public/demos/signaling-game")
+    parser.add_argument("--samples", type=int, default=4, help="rounds per object (default 4)")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--list", action="store_true", help="list the runs and stop")
+    args = parser.parse_args()
+
+    if args.list or not args.runs:
+        for run in describe_runs():
+            print(f"{run['name']:20} step {run['step']:>7,}  {run['accuracy']:.0%} right" if run["playable"] else f"{run['name']:20} can't load: {run['why'].splitlines()[0]}")
+        return
+    if args.out is None:
+        parser.error("give --out, the folder the site serves the rounds from")
+    for run in export(args.runs, args.out, args.samples, args.seed):
+        print(f"exported {run['name']}: {np.prod([len(v) for v in run['attributes'].values()])} objects × {run['samples']} rounds")
+    print(f"wrote {args.out}")
 
 
 if __name__ == "__main__":

@@ -44,47 +44,52 @@ Each object has a color (8), a shape (3) and a size (4), so there are 96 objects
 
 ## Running it
 
-You need [uv](https://docs.astral.sh/uv/) and Node 20+.
+You need [uv](https://docs.astral.sh/uv/). Run everything from this folder.
 
 **Train**
 ```bash
-cd backend
 uv sync
 uv run python train.py pool=1 wobble=0.05 noise=0.1 run_name=first
 ```
-Any setting in `backend/world/config.py` can be changed like `name=value`. Results are saved in `backend/runs/first/`.
+Any setting in `world/config.py` can be changed like `name=value`. Results are saved in `runs/first/`.
 
 **Play in the terminal**
 ```bash
 uv run python play.py runs/first
 ```
 
-**Play in the browser**
-```bash
-# terminal 1 (in backend/)
-uv run python server.py
+**Put rounds on the website**
 
-# terminal 2
-cd frontend
-npm install
-npm run dev
+The demo lives on the personal site (`PersonalSite/shom-site`, at /projects/signaling-game). The site can't run PyTorch, so this plays every object a few times with a trained pair and saves the rounds as JSON for it:
+```bash
+uv run python export_rounds.py --list                 # which runs can be played
+uv run python export_rounds.py choose1 --out ../PersonalSite/shom-site/public/demos/signaling-game
 ```
-Then go to http://localhost:3000. Click through: reveal the object, make the speaker talk, let the listener guess.
+The first run named is the one the demo plays. `--samples` sets rounds per object (default 4).
+
+**Scripted mouth, no training**
+```bash
+uv run python main.py
+```
 
 **Tests**
 ```bash
-cd backend
 uv run --with pytest python -m pytest tests --ignore=tests/test_gru.py
 ```
 
 ## Folders
 
 ```
-backend/    the game, training, small server, tests
-  world/    config, objects, mouth, noisy channel, speaker/listener
-  util/     saving runs, turning mouth movements into IPA
-  tests/
-frontend/   the Next.js page for playing a round
+world/          config, objects, the mouth (anatomy/), the channel, the players, one round of the game
+util/           saving and loading runs, reading mouth movements as IPA
+tests/
+train.py        training
+play.py         a round in the terminal
+export_rounds.py  rounds for the website demo
+main.py         the mouth with a scripted speaker
+experiments/    old scripts from the fixed-hold mouth
+archive/        the fixed-hold code, for opening old runs
+runs/           trained runs (not in git)
 ```
 
 ## Settings that matter
@@ -114,6 +119,6 @@ Only one seed per run, so take these as hints and not proof.
 ## Known issues
 
 - `tests/test_gru.py` is broken (it imports a class that was removed).
-- `backend/experiments/` is old and may not run on the current code.
-- A saved run in `backend/runs/` may stop loading if the network's input size changes. Runs aren't in git.
+- `experiments/` is old and may not run on the current code.
+- A saved run in `runs/` may stop loading if the network's input size changes. Runs aren't in git.
 - The quiet-mumble loophole isn't fully closed yet.
