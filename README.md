@@ -58,14 +58,20 @@ Any setting in `world/config.py` can be changed like `name=value`. Results are s
 uv run python play.py runs/first
 ```
 
-**Put rounds on the website**
+**Put a trained pair on the website**
 
-The demo lives on the personal site (`PersonalSite/shom-site`, at /projects/signaling-game). The site can't run PyTorch, so this plays every object a few times with a trained pair and saves the rounds as JSON for it:
+The demo lives on the personal site (`PersonalSite/shom-site`, at /projects/signaling-game) and runs the trained pair live in the visitor's browser, so every round gets new noise. The browser can't run PyTorch, so the site has a TypeScript copy of a round (`components/demos/signaling/engine.ts`), and this writes the weights it needs (about 175 KB a pair):
 ```bash
-uv run python export_rounds.py --list                 # which runs can be played
-uv run python export_rounds.py choose1 --out ../PersonalSite/shom-site/public/demos/signaling-game
+uv run python export_model.py --list                  # which runs can be played (GRU runs only)
+uv run python export_model.py choose1 choose3 --out ../PersonalSite/shom-site/public/demos/signaling-game
 ```
-The first run named is the one the demo plays. `--samples` sets rounds per object (default 4).
+The demo starts with the first run named, unless the site's MDX picks one with `<Demo pair="…">`.
+
+If you change how a round works (`world/`, or `to_ipa` in `util/ipa.py`), change `engine.ts` to match, then check the two agree. `--check` records rounds played here, with every random draw, and the site replays them:
+```bash
+uv run python export_model.py choose1 --out ../PersonalSite/shom-site/public/demos/signaling-game --check /tmp/signaling-check.json
+cd ../PersonalSite/shom-site && npm run check:signaling -- /tmp/signaling-check.json
+```
 
 **Scripted mouth, no training**
 ```bash
@@ -85,7 +91,7 @@ util/           saving and loading runs, reading mouth movements as IPA
 tests/
 train.py        training
 play.py         a round in the terminal
-export_rounds.py  rounds for the website demo
+export_model.py   trained pairs for the website demo
 main.py         the mouth with a scripted speaker
 experiments/    old scripts from the fixed-hold mouth
 archive/        the fixed-hold code, for opening old runs
