@@ -10,10 +10,7 @@ wheels/
 # Trained runs: checkpoints and logs are large and training recreates them
 runs/
 
-# Frontend
-node_modules/
-.next/
-next-env.d.ts
+.pytest_cache/
 
 # macOS
 .DS_Store
