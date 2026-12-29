@@ -126,3 +126,7 @@ Only one seed per run, so take these as hints and not proof.
 - `experiments/` is old and may not run on the current code.
 - A saved run in `runs/` may stop loading if the network's input size changes. Runs aren't in git.
 - The quiet-mumble loophole isn't fully closed yet.
+
+## AI use
+
+I designed the game, the mouth physics and the experiments. I used Claude for the IPA reader, some of the tests, and the export script that runs trained pairs on my website.
