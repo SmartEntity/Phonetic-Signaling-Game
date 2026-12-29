@@ -78,7 +78,7 @@ uv run python main.py
 
 **Tests**
 ```bash
-uv run --with pytest python -m pytest tests --ignore=tests/test_gru.py
+uv run --with pytest python -m pytest tests
 ```
 
 ## Folders
@@ -122,7 +122,6 @@ Only one seed per run, so take these as hints and not proof.
 
 ## Known issues
 
-- `tests/test_gru.py` is broken (it imports a class that was removed).
 - `experiments/` is old and may not run on the current code.
 - A saved run in `runs/` may stop loading if the network's input size changes. Runs aren't in git.
 - The quiet-mumble loophole isn't fully closed yet.
